@@ -6,6 +6,6 @@
   "license": "MIT",
   "bin": { "game-shot": "skills/game-shot/scripts/game-shot.mjs" },
   "engines": { "node": ">=22.4" },
-  "scripts": { "test": "node --test test/*.test.mjs" },
+  "scripts": { "test": "node --test \"test/*.test.mjs\"" },
   "files": ["skills/game-shot/scripts", "skills/game-shot/SKILL.md", "README.md", "LICENSE"]
 }
