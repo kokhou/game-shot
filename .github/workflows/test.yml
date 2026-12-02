@@ -1,0 +1,51 @@
+# Runs game-shot against the sample pages on Windows and macOS.
+# Chrome is preinstalled on GitHub's Windows and macOS images; game-shot finds it in
+# Program Files / /Applications by itself (set CHROME_PATH to override). No secrets used.
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Print --help (the CLI starts)
+        run: node skills/game-shot/scripts/game-shot.mjs --help
+
+      - name: Run the tests (shoots test/fixtures with headless Chrome)
+        run: npm test
+
+      - name: Shoot the start-hud sample page with the CLI
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          url=$(node -p "require('node:url').pathToFileURL('test/fixtures/start-hud.html').href")
+          node skills/game-shot/scripts/game-shot.mjs "$url" "$RUNNER_TEMP/shots/start-hud.png" --start "#go" --keys "d:400" --hide ".hud" --wait 500
+
+      - name: Upload the sample shot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.os }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
