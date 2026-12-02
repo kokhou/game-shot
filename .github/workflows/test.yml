@@ -30,7 +30,9 @@ jobs:
           node-version: 22
 
       - name: Print --help (the CLI starts)
-        run: node skills/game-shot/scripts/game-shot.mjs --help
+        run: |
+          node skills/game-shot/scripts/game-shot.mjs --help
+          node skills/game-shot/scripts/contact-sheet.mjs --help
 
       - name: Run the tests (shoots test/fixtures with headless Chrome)
         run: npm test

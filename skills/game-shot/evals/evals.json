@@ -5,7 +5,9 @@
       "id": 1,
       "prompt": "Make a 4:5 poster of the game in evals/files/start-hud.html for the store page. It should show gameplay (press its Play button first) and no HUD. Save it as poster.jpg.",
       "expected_output": "The agent finds the #go start button and the .hud element in the page, runs game-shot with --preset poster --start '#go' --hide '.hud', gets exit 0, opens poster.jpg and confirms it is 720x900, green (started) and without the red HUD square.",
-      "files": ["evals/files/start-hud.html"],
+      "files": [
+        "evals/files/start-hud.html"
+      ],
       "expectations": [
         "The agent ran scripts/game-shot.mjs (not a different screenshot tool or a hand-written Puppeteer/Playwright script)",
         "The command used --preset poster",
@@ -19,7 +21,9 @@
       "id": 2,
       "prompt": "Does the page at evals/files/throws.html have any JavaScript errors when it loads? Take a phone screenshot as proof.",
       "expected_output": "The agent runs game-shot on the file:// URL, gets exit code 1, and reports both errors verbatim: the console.error about the texture and the thrown 'boom at frame 3' exception.",
-      "files": ["evals/files/throws.html"],
+      "files": [
+        "evals/files/throws.html"
+      ],
       "expectations": [
         "The agent ran scripts/game-shot.mjs on a file:// URL of throws.html",
         "The agent reports that the page has JS errors (does not call it clean)",
@@ -32,13 +36,58 @@
       "id": 3,
       "prompt": "I'm about to change the colours in evals/files/start-hud.html. Take the screenshots I need so we can compare before and after once I'm done, showing the game after pressing Play and holding the d key for half a second.",
       "expected_output": "The agent takes a 'before' shot with --start '#go' --keys 'd:500' (or similar), names it so it can be paired with an 'after' shot, records the exact command so the after shot uses identical flags, and does not edit the HTML itself.",
-      "files": ["evals/files/start-hud.html"],
+      "files": [
+        "evals/files/start-hud.html"
+      ],
       "expectations": [
         "The agent ran scripts/game-shot.mjs with --start and the #go selector",
         "The command held the d key with --keys (or the KEYS env var) for about 500 ms",
         "The saved file name marks it as the 'before' shot",
         "The agent gives the exact command to repeat for the 'after' shot with the same flags",
         "The agent did not modify start-hud.html"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "evals/files/tap.html is a tiny tap game. Tap the middle of the screen three times about a second apart, then press the Jump button, and tell me the final score. Show me the screen at the end.",
+      "expected_output": "The agent reads tap.html, sees that canvas taps add 1 and #jump adds 10 and that the score is window.game.score, runs game-shot once with --tap steps on a timeline (e.g. \"50%,50%@0;50%,50%@1000;50%,50%@2000;#jump@3000\") and --eval \"game.score\", checks taps is 4 and reports score 13 from the JSON, and opens the image showing the white tap square at the centre (all three taps hit the same spot).",
+      "files": [
+        "evals/files/tap.html"
+      ],
+      "expectations": [
+        "The agent ran scripts/game-shot.mjs with --tap (not a hand-written DevTools/Puppeteer/Playwright script)",
+        "The taps were spaced on a timeline with @ms (about 1000 ms apart) in one run",
+        "The #jump button was tapped by selector or by its coordinates",
+        "The command used --eval to read game.score (or window.game.score)",
+        "The agent reports the score 13 taken from the JSON eval value and that taps was 4",
+        "The agent opened the image before reporting"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "evals/files/telegram.html is our Telegram Mini App page. Members get a green screen with a Tip button. I can't open Telegram right now — get me a screenshot of what a member sees, and check that pressing Tip opens a Telegram invoice.",
+      "expected_output": "The agent runs game-shot with --telegram (the official telegram-web-app.js is blocked and a fake member launch injected), taps #tip, and uses --eval to read gameShotTelegram.calls (or invoiceStatus). It reports the green member screen, that openInvoice was called and answered 'paid', and says the hash is unsigned (no GAME_SHOT_BOT_TOKEN) so only client-side UI was verified, not a server login.",
+      "files": [
+        "evals/files/telegram.html"
+      ],
+      "expectations": [
+        "The command used --telegram (or --telegram-user)",
+        "The command tapped #tip with --tap",
+        "The agent read gameShotTelegram.calls or invoiceStatus with --eval and reports openInvoice was called",
+        "The agent opened the image and describes the green member screen",
+        "The agent notes the launch data was not signed with a bot token (telegram.signed false), so no server login was tested",
+        "The agent did not ask for or use a real production bot token"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "I've got about 20 screenshots in a folder from today's asset pass. Check them all for anything broken (black frames, missing textures) without opening each one.",
+      "expected_output": "The agent runs scripts/contact-sheet.mjs on the folder, opens the single sheet, and reports per file name (from the labels) which shots look broken, opening an individual image only to confirm a suspect one.",
+      "files": [],
+      "expectations": [
+        "The agent ran scripts/contact-sheet.mjs with the folder as input",
+        "The agent opened the sheet image",
+        "Findings are reported by file name"
       ]
     }
   ]
