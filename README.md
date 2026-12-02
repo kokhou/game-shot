@@ -20,7 +20,7 @@ It also ships as an [Agent Skill](skills/game-shot/SKILL.md) so a coding agent (
 |---|---|
 | Node.js | 24.16 (needs 22.4+ for the global `WebSocket`) |
 | Google Chrome | 158 |
-| OS | macOS. Windows install folders are detected too but not yet tested on a real machine. |
+| OS | macOS. Windows: the tests run on GitHub's `windows-latest` (`.github/workflows/test.yml`), not yet on a real machine. |
 
 Chrome is looked up in the usual install folders (`/Applications`, `~/Applications`; on Windows `Program Files`, `Program Files (x86)`, `%LOCALAPPDATA%`; Chrome, Chromium, Canary, Edge). Set `CHROME_PATH` to use another binary.
 
@@ -68,6 +68,8 @@ Copy (or symlink) `skills/game-shot/` into your agent's skills folder, e.g. `.cl
 ```bash
 npm test   # runs the CLI against the sample pages in test/fixtures (needs Chrome)
 ```
+
+CI (`.github/workflows/test.yml`) runs `npm test` and one CLI shot of a sample page on `windows-latest` and `macos-latest` with Node 22, using the Chrome preinstalled on GitHub's images. The shot is uploaded as a build artifact.
 
 ## License
 
