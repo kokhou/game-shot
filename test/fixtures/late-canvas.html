@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>late canvas</title>
+<style>html,body{margin:0;height:100%;background:#000}canvas{display:block;width:100vw;height:100vh}</style>
+<script>
+  // Simulates a game that only creates its canvas after async assets load.
+  setTimeout(() => {
+    const c = document.body.appendChild(document.createElement("canvas"));
+    c.width = innerWidth; c.height = innerHeight;
+    const g = c.getContext("2d"); g.fillStyle = "#20c040"; g.fillRect(0, 0, c.width, c.height);
+  }, 1500);
+</script>

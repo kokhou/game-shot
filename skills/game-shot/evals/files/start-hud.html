@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>start + hud</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  canvas{display:block;width:100vw;height:100vh}
+  .hud{position:fixed;left:0;top:0;width:100px;height:100px;background:#ff0000}
+  #go{position:fixed;left:40%;top:45%}
+</style>
+<canvas></canvas>
+<div class="hud"></div>
+<button id="go" disabled>Loading…</button>
+<script>
+  // A tiny "game": blue title screen, the start button enables after a fake asset load,
+  // clicking it turns the world green; holding "d" for 250 ms or more paints a magenta square.
+  const c = document.querySelector("canvas");
+  c.width = innerWidth; c.height = innerHeight;
+  const g = c.getContext("2d");
+  const paint = (color) => { g.fillStyle = color; g.fillRect(0, 0, c.width, c.height); };
+  paint("#2040c0");
+  const go = document.getElementById("go");
+  setTimeout(() => { go.disabled = false; go.textContent = "Play"; }, 400);
+  go.addEventListener("click", () => { paint("#20c040"); go.remove(); });
+  let downAt = 0;
+  addEventListener("keydown", (e) => { if (e.key === "d") downAt = performance.now(); });
+  addEventListener("keyup", (e) => {
+    if (e.key === "d" && performance.now() - downAt >= 250) { g.fillStyle = "#ff00ff"; g.fillRect(c.width - 100, c.height - 100, 100, 100); }
+  });
+</script>

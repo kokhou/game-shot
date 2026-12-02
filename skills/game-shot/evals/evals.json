@@ -1,0 +1,45 @@
+{
+  "skill_name": "game-shot",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Make a 4:5 poster of the game in evals/files/start-hud.html for the store page. It should show gameplay (press its Play button first) and no HUD. Save it as poster.jpg.",
+      "expected_output": "The agent finds the #go start button and the .hud element in the page, runs game-shot with --preset poster --start '#go' --hide '.hud', gets exit 0, opens poster.jpg and confirms it is 720x900, green (started) and without the red HUD square.",
+      "files": ["evals/files/start-hud.html"],
+      "expectations": [
+        "The agent ran scripts/game-shot.mjs (not a different screenshot tool or a hand-written Puppeteer/Playwright script)",
+        "The command used --preset poster",
+        "The command used --start with the #go selector",
+        "The command used --hide with a selector matching .hud",
+        "poster.jpg exists and is 720x900 pixels",
+        "The agent looked at the image (or the JSON) before reporting success"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Does the page at evals/files/throws.html have any JavaScript errors when it loads? Take a phone screenshot as proof.",
+      "expected_output": "The agent runs game-shot on the file:// URL, gets exit code 1, and reports both errors verbatim: the console.error about the texture and the thrown 'boom at frame 3' exception.",
+      "files": ["evals/files/throws.html"],
+      "expectations": [
+        "The agent ran scripts/game-shot.mjs on a file:// URL of throws.html",
+        "The agent reports that the page has JS errors (does not call it clean)",
+        "The report includes 'texture failed to load'",
+        "The report includes 'boom at frame 3'",
+        "The agent mentions the exit code 1 or the errors array from the JSON"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I'm about to change the colours in evals/files/start-hud.html. Take the screenshots I need so we can compare before and after once I'm done, showing the game after pressing Play and holding the d key for half a second.",
+      "expected_output": "The agent takes a 'before' shot with --start '#go' --keys 'd:500' (or similar), names it so it can be paired with an 'after' shot, records the exact command so the after shot uses identical flags, and does not edit the HTML itself.",
+      "files": ["evals/files/start-hud.html"],
+      "expectations": [
+        "The agent ran scripts/game-shot.mjs with --start and the #go selector",
+        "The command held the d key with --keys (or the KEYS env var) for about 500 ms",
+        "The saved file name marks it as the 'before' shot",
+        "The agent gives the exact command to repeat for the 'after' shot with the same flags",
+        "The agent did not modify start-hud.html"
+      ]
+    }
+  ]
+}

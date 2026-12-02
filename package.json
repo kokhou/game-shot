@@ -1,0 +1,11 @@
+{
+  "name": "game-shot",
+  "version": "0.1.0",
+  "description": "Screenshot any web game in headless Chrome, catch JS errors, and make 4:5 posters. No dependencies.",
+  "type": "module",
+  "license": "MIT",
+  "bin": { "game-shot": "skills/game-shot/scripts/game-shot.mjs" },
+  "engines": { "node": ">=22.4" },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "files": ["skills/game-shot/scripts", "skills/game-shot/SKILL.md", "README.md", "LICENSE"]
+}

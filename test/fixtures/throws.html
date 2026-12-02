@@ -1,0 +1,8 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>throws</title>
+<canvas></canvas>
+<script>
+  console.error("texture failed to load");
+  setTimeout(() => { throw new Error("boom at frame 3"); }, 50);
+</script>

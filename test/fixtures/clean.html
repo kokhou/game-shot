@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>clean</title>
+<style>html,body{margin:0;height:100%;background:#000}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas></canvas>
+<script>
+  const c = document.querySelector("canvas");
+  c.width = innerWidth; c.height = innerHeight;
+  const g = c.getContext("2d");
+  g.fillStyle = "#2040c0"; g.fillRect(0, 0, c.width, c.height);
+</script>
