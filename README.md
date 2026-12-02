@@ -1,6 +1,6 @@
 # game-shot
 
-Screenshot any web game in headless Chrome, catch its JavaScript errors, and make clean 4:5 posters, from one command with **no dependencies**.
+Screenshot and play any web game in headless Chrome: tap and press keys through a round, read the score from the page, crop and zoom into details, put many shots on one contact sheet, launch it as a Telegram Mini App member, and catch its JavaScript errors. One command, **no dependencies**.
 
 ```bash
 node skills/game-shot/scripts/game-shot.mjs http://localhost:5173/ shot.jpg --start "#play" --keys "d:1500" --hide ".hud"
@@ -8,7 +8,11 @@ node skills/game-shot/scripts/game-shot.mjs http://localhost:5173/ shot.jpg --st
 ```
 
 - Emulates a phone (390x844 @2x, touch) by default; `--preset desktop` (1280x720) or `--preset poster` (4:5, 720x900).
-- Clicks your start button once it is enabled, holds keys like a player, hides HUD elements right before the shot.
+- Clicks your start button once it is enabled, holds keys and taps on a timeline like a player, hides HUD elements right before the shot.
+- Reads any page expression into the JSON (`--eval "game.score"`), so a run can report score, draw calls or replay length.
+- Crops and zooms (`--crop 100,300,80,80 --zoom 4`) to judge texture detail at phone size.
+- `--telegram` fakes a Telegram Mini App member launch (signed `initData` when you give it a test bot token) to see member-only screens.
+- `contact-sheet.mjs` lays a folder of shots out on one labelled image.
 - Prints one JSON line and sets the exit code: **0** clean, **1** the page threw or logged `console.error`, **2** usage / Chrome / load failure. Handy in CI and for AI coding agents.
 - Talks to Chrome over the DevTools protocol with Node's built-in `fetch` and `WebSocket`; no Puppeteer, no npm install.
 
@@ -36,10 +40,20 @@ game-shot <url> <out.jpg|out.png> [options]
   --ready SEL       wait until SEL exists first (e.g. canvas, for games that load assets before creating it)
   --start SEL       click SEL once it exists and is not disabled
   --keys SPEC       hold keys in turn: "d:1500,ArrowLeft:600,space:200" (ms each)
+  --tap STEP        tap during play (repeat, or join steps with ";"): TARGET[@MS[:HOLD]]
+                    TARGET = X,Y (CSS px) | X%,Y% | selector; MS after play starts; HOLD ms down
+  --wait MS         wait after start/keys/taps before the shot (default 2500)
+  --eval EXPR       page expression read after the wait, printed as "eval" in the JSON
   --hide SEL        selectors hidden just before the shot, e.g. ".hud,.joystick"
-  --wait MS         wait after start/keys before the shot (default 2500)
+  --crop X,Y,W,H    keep only this viewport rect (CSS px), or --crop SEL for an element
+  --zoom N          render N times larger (with or without --crop)
+  --telegram        launch as a Telegram Mini App member (fake Telegram.WebApp, official script blocked)
+  --telegram-user JSON   the fake user, e.g. '{"id":42,"first_name":"Ann"}'
+  --telegram-invoice S   what openInvoice answers: paid (default), cancelled, failed, pending
   --timeout MS      max wait for load, --ready and --start (default 15000)
 ```
+
+Taps are touches on the phone and poster presets (the page sees `pointerType: "touch"` and then a `click`) and mouse clicks on desktop. Keys and taps share one clock that starts right after the `--start` click; `--wait` begins when both are done.
 
 `HIDE` and `KEYS` environment variables work as fallbacks for `--hide` and `--keys`. The output format follows the file extension (`.png`, otherwise JPEG at quality 85). `npm link` (or `npm i -g .`) puts a `game-shot` command on your PATH.
 
@@ -55,7 +69,35 @@ game-shot http://localhost:5173/ after.jpg  --start "#go" --wait 2000
 
 # CI smoke test: fail the job on any runtime error
 game-shot http://localhost:4173/ smoke.jpg --wait 3000 || exit 1
+
+# Play a tap game for a few seconds and read the score and draw calls
+game-shot http://localhost:5173/ run.jpg --start "#go" --tap "50%,60%@0;50%,60%@900;50%,60%@1800" --wait 3000 \
+  --eval "({ score: game.score, drawCalls: renderer.info.render.calls })"
+# the JSON line then ends with  "taps":3,"eval":{"score":…,"drawCalls":…}
+
+# Texture detail at phone size: a 60x60 px patch, 4x larger
+game-shot http://localhost:5173/ rock.png --start "#go" --crop 160,420,60,60 --zoom 4
+
+# Member-only screen of a Telegram Mini App, against a local server that uses a test bot token
+GAME_SHOT_BOT_TOKEN="$TEST_BOT_TOKEN" game-shot http://localhost:5173/ member.jpg --telegram --tap "#tip@500" --wait 1000
+
+# Look at 20 shots at once
+node skills/game-shot/scripts/contact-sheet.mjs sheet.jpg shots/ --cols 5
 ```
+
+### Fake Telegram launch
+
+`--telegram` answers any `telegram.org/js/*` request with an empty script (the official `telegram-web-app.js` would replace an injected `Telegram.WebApp` with an empty one) and installs a fake `window.Telegram.WebApp` before the page's own scripts run: `initData` / `initDataUnsafe` for a fake user (a random id per run unless `--telegram-user` sets one), `isVersionAtLeast()` true, `MainButton` / `BackButton` / `HapticFeedback` / in-memory `CloudStorage`, the `--tg-*` CSS variables, and an `openInvoice` that answers `paid`. Every method call is recorded in `window.gameShotTelegram.calls`, so `--eval "gameShotTelegram.calls"` shows what the page asked Telegram to do.
+
+The `hash` in `initData` is a dummy unless `GAME_SHOT_BOT_TOKEN` is set; then it is signed exactly like Telegram signs launch data, so a server that checks it with the same token accepts the fake user. Use a **test** bot's token against a local or staging server: a signed launch is a real login. (`initData` has no Ed25519 `signature` field, so servers that check only that will reject it.)
+
+### Contact sheet
+
+```
+contact-sheet <out.jpg|out.png> <image|folder>... [--cols N] [--width PX] [--no-labels]
+```
+
+Lays the images out in a grid (a folder adds its `.png/.jpg/.jpeg/.webp/.gif` files sorted by name), each labelled with its file name, and prints `{"out","width","height","cols","images","files"}`. Exit 2 if an image is missing or unreadable. `npm link` also installs it as `game-shot-sheet`.
 
 Headless Chrome renders WebGL with SwiftShader (software), so frame rates are low and heavy post effects may differ slightly from a GPU. Judge composition and colour, not FPS.
 
@@ -66,7 +108,7 @@ Copy (or symlink) `skills/game-shot/` into your agent's skills folder, e.g. `.cl
 ## Development
 
 ```bash
-npm test   # runs the CLI against the sample pages in test/fixtures (needs Chrome)
+npm test   # runs both CLIs against the sample pages in test/fixtures (needs Chrome)
 ```
 
 CI (`.github/workflows/test.yml`) runs `npm test` and one CLI shot of a sample page on `windows-latest` and `macos-latest` with Node 22, using the Chrome preinstalled on GitHub's images. The shot is uploaded as a build artifact.

@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>telegram</title>
+<style>html,body{margin:0;height:100%;background:#2040c0}body.member{background:#20c040}#tip{position:fixed;left:20px;top:20px}</style>
+<script src="https://telegram.org/js/telegram-web-app.js" onload="window.sdkAnswered = true" onerror="window.sdkAnswered = false"></script>
+<script>
+  // What the official SDK does when it runs: replace Telegram.WebApp (with an empty initData outside Telegram).
+  window.Telegram = window.Telegram || {};
+  window.Telegram.WebApp = { initData: "", initDataUnsafe: {} };
+</script>
+<button id="tip" hidden>Tip</button>
+<script>
+  // A Mini App page: members (non-empty initData) get a green screen and a tip button; the web gets blue.
+  const tg = window.Telegram?.WebApp;
+  window.member = !!tg?.initData;
+  if (window.member) {
+    tg.ready(); tg.expand();
+    document.body.classList.add("member");
+    const tip = document.getElementById("tip");
+    tip.hidden = false;
+    tip.addEventListener("click", () => tg.openInvoice("https://t.me/$tip", (status) => { window.invoiceStatus = status; }));
+  }
+</script>
