@@ -5,7 +5,7 @@ description: Screenshot a web game page in headless Chrome and catch its JS erro
 
 # game-shot
 
-`scripts/game-shot.mjs` opens a page in headless Chrome over the DevTools protocol, can click a start button and hold keys like a player, hides HUD selectors, and saves a JPEG or PNG. It prints one JSON line and exits **0** (no JS errors), **1** (shot saved, page threw or logged `console.error`), or **2** (usage mistake, Chrome missing, page did not load). No npm install.
+`scripts/game-shot.mjs` opens a page in headless Chrome over the DevTools protocol, can click a start button and hold keys like a player, hides HUD selectors, and saves a JPEG or PNG. It prints one JSON line and exits **0** (no JS errors), **1** (shot saved, page threw or logged `console.error`), or **2** (usage mistake, Chrome missing, page did not load).
 
 Tested with Node 24.16 and Google Chrome 158 on macOS. Needs Node 22.4+ (global `WebSocket`). Chrome is found in the usual macOS and Windows install folders; `CHROME_PATH` overrides.
 

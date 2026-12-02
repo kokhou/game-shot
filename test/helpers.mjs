@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -8,7 +8,10 @@ import { inflateSync } from "node:zlib";
 const here = dirname(fileURLToPath(import.meta.url));
 export const CLI = join(here, "..", "skills", "game-shot", "scripts", "game-shot.mjs");
 export const fixture = (name) => pathToFileURL(join(here, "fixtures", name)).href;
-export const tmp = () => mkdtempSync(join(tmpdir(), "game-shot-test-"));
+const dirs = [];
+process.on("exit", () => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+/** A fresh temp folder, removed when the test process exits. */
+export const tmp = () => { const d = mkdtempSync(join(tmpdir(), "game-shot-test-")); dirs.push(d); return d; };
 
 /** Run the CLI; returns { code, json, stdout, stderr }. */
 export function run(args, env = {}) {

@@ -3,7 +3,7 @@
 // Exit codes: 0 = shot saved, no JS errors; 1 = shot saved, page had JS errors; 2 = usage, Chrome or load failure.
 // Run with --help for usage.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { extname, join, posix, resolve, win32 } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -18,7 +18,8 @@ Exit code: 0 = no JS errors, 1 = JS errors on the page, 2 = usage / Chrome / loa
 options:
   --preset phone|desktop|poster  viewport (default phone 390x844 @2x; desktop 1280x720 @1x;
                                  poster 360x450 @2x = 720x900, 4:5)
-  --size WxH        custom viewport in CSS px (device pixel ratio 1 unless --dpr)
+  --size WxH        custom viewport in CSS px (pixel ratio 1 unless --dpr; keeps the
+                    preset's touch emulation, so add --preset desktop for a mouse page)
   --dpr N           device pixel ratio
   --ready SEL       wait until SEL exists before doing anything else (e.g. canvas)
   --start SEL       click SEL (a real mouse click) once it exists and is not disabled
@@ -59,8 +60,9 @@ export function chromeCandidates(platform = process.platform, env = process.env)
 function findChrome() {
   if (process.env.CHROME_PATH && !existsSync(process.env.CHROME_PATH))
     throw new FatalError(`CHROME_PATH points to a file that does not exist: ${process.env.CHROME_PATH}`);
-  const found = chromeCandidates().find((p) => existsSync(p));
-  if (!found) throw new FatalError(`Chrome not found. Install Google Chrome or set CHROME_PATH to a Chrome/Chromium binary.\nLooked in:\n  ${chromeCandidates().join("\n  ")}`);
+  const candidates = chromeCandidates();
+  const found = candidates.find((p) => existsSync(p));
+  if (!found) throw new FatalError(`Chrome not found. Install Google Chrome or set CHROME_PATH to a Chrome/Chromium binary.\nLooked in:\n  ${candidates.join("\n  ")}`);
   return found;
 }
 
@@ -92,33 +94,48 @@ export async function shoot({ url, out, preset = "phone", size, dpr, ready, star
   if (dpr) view.dpr = dpr;
   const steps = parseKeys(keys);
   const chromePath = findChrome();
-  const port = 9800 + Math.floor(Math.random() * 2000);
   const profile = mkdtempSync(join(tmpdir(), "game-shot-chrome-"));
   const chrome = spawn(chromePath, [
-    "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
+    "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
     "--no-first-run", "--no-default-browser-check", "--autoplay-policy=no-user-gesture-required",
     "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "about:blank",
   ], { stdio: "ignore" });
+  let chromeFailed = null;
+  const exited = new Promise((r) => chrome.once("close", r));
+  chrome.once("error", (e) => { chromeFailed = e; });
   const errors = [], warnings = [];
   let ws;
   try {
-    let ver;
-    for (let i = 0; i < 100 && !ver; i++) {
-      try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { await sleep(100); }
+    // Port 0 lets Chrome pick a free port; it writes the port it chose to <profile>/DevToolsActivePort.
+    let port;
+    for (let i = 0; i < 150 && !port && !chromeFailed && chrome.exitCode === null; i++) {
+      try { port = Number(readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]) || undefined; } catch { await sleep(100); }
     }
-    if (!ver) throw new FatalError(`Chrome did not start: ${chromePath}`);
+    if (!port) throw new FatalError(`Chrome did not start: ${chromePath}${chromeFailed ? ` (${chromeFailed.message})` : ""}`);
     const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
     ws = new WebSocket(target.webSocketDebuggerUrl);
-    await new Promise((r) => ws.addEventListener("open", r, { once: true }));
     let id = 0;
     const pending = new Map();
+    const failAll = (why) => { for (const [, p] of pending) p.reject(new FatalError(why)); pending.clear(); };
+    await new Promise((res, rej) => {
+      ws.addEventListener("open", res, { once: true });
+      ws.addEventListener("error", () => rej(new FatalError("could not connect to Chrome's DevTools socket")), { once: true });
+    });
+    ws.addEventListener("close", () => failAll("Chrome closed the DevTools connection (crashed?)"));
     ws.addEventListener("message", (ev) => {
-      const m = JSON.parse(ev.data);
-      if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
+      let m;
+      try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.id && pending.has(m.id)) { pending.get(m.id).resolve(m); pending.delete(m.id); return; }
       if (m.method === "Runtime.exceptionThrown") errors.push("exception: " + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text));
       if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") errors.push("console.error: " + m.params.args.map((a) => a.value ?? a.description).join(" "));
     });
-    const send = (method, params = {}) => new Promise((res) => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
+    /** One DevTools call; rejects if Chrome goes away or does not answer within 30 s. */
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      const i = ++id;
+      const timer = setTimeout(() => { pending.delete(i); reject(new FatalError(`Chrome did not answer ${method}`)); }, 30_000);
+      pending.set(i, { resolve: (m) => { clearTimeout(timer); resolve(m); }, reject: (e) => { clearTimeout(timer); reject(e); } });
+      ws.send(JSON.stringify({ id: i, method, params }));
+    });
     const evaluate = async (expr) => (await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true })).result?.result?.value;
     /** Poll a page expression until it returns something truthy, or give up after `timeout` ms. */
     const waitFor = async (expr) => {
@@ -163,7 +180,7 @@ export async function shoot({ url, out, preset = "phone", size, dpr, ready, star
     return { url, out, width: view.width * view.dpr, height: view.height * view.dpr, started, errors, warnings };
   } finally {
     try { ws?.close(); } catch {}
-    try { chrome.kill(); } catch {}
+    try { if (chrome.exitCode === null && !chromeFailed) { chrome.kill(); await Promise.race([exited, sleep(3000)]); } } catch {}
     try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {}
   }
 }

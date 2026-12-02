@@ -30,7 +30,8 @@ Chrome is looked up in the usual install folders (`/Applications`, `~/Applicatio
 game-shot <url> <out.jpg|out.png> [options]
 
   --preset phone|desktop|poster  viewport (default phone)
-  --size WxH        custom viewport in CSS px (pixel ratio 1 unless --dpr)
+  --size WxH        custom viewport in CSS px (pixel ratio 1 unless --dpr; touch emulation
+                    follows --preset, so add --preset desktop for a mouse page)
   --dpr N           device pixel ratio
   --ready SEL       wait until SEL exists first (e.g. canvas, for games that load assets before creating it)
   --start SEL       click SEL once it exists and is not disabled
