@@ -31,6 +31,8 @@ test("--eval awaits a promise; a throwing expression is a warning, not a page er
   assert.equal(r.json.eval, null);
   assert.deepEqual(r.json.errors, []);
   assert.match(r.json.warnings.join("\n"), /--eval.*game is not defined/);
+  r = run([fixture("clean.html"), join(tmp(), "e.jpg"), "--wait", "0", "--eval", "0 / 0"]);
+  assert.equal(r.json.eval, "NaN", "values JSON cannot hold come back as strings");
 });
 
 test("taps follow a timeline: @ms after play starts, :hold ms down, % of the viewport, selectors clicked", () => {
@@ -42,7 +44,7 @@ test("taps follow a timeline: @ms after play starts, :hold ms down, % of the vie
   assert.deepEqual([first.type, first.x, first.y], ["touch", 195, 422], "50%,50% of the 390x844 phone viewport, as a touch");
   assert.deepEqual(jump, { type: "click", target: "jump" }, "a touch on a button fires its click");
   assert.deepEqual([last.x, last.y], [10, 10]);
-  assert.ok(last.t - first.t >= 650 && last.t - first.t < 1200, `third tap ~700 ms after the first (got ${last.t - first.t})`);
+  assert.ok(last.t - first.t >= 550 && last.t - first.t < 1200, `third tap ~700 ms after the first (got ${last.t - first.t})`);
   assert.ok(last.held >= 280, `held ~300 ms (got ${last.held})`);
   assert.equal(r.json.eval.score, 12);
 });
@@ -52,7 +54,13 @@ test("on desktop taps are mouse clicks; taps without @ms come 500 ms apart", () 
   assert.equal(r.code, 0, r.stderr);
   const [a, b] = r.json.eval;
   assert.deepEqual([a.type, b.type], ["mouse", "mouse"]);
-  assert.ok(b.t - a.t >= 450 && b.t - a.t < 1000, `500 ms apart (got ${b.t - a.t})`);
+  assert.ok(b.t - a.t >= 350 && b.t - a.t < 1000, `500 ms apart (got ${b.t - a.t})`);
+});
+
+test("keys and taps run side by side on the same clock", () => {
+  const r = run([fixture("tap.html"), join(tmp(), "k.jpg"), "--wait", "0", "--keys", "d:800", "--tap", "10,10@300", "--eval", "taps"]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.json.eval.map((e) => e.type), ["keydown", "touch", "keyup"], "the tap lands while d is held");
 });
 
 test("a tap selector that is missing is a warning and is not counted", () => {
@@ -154,7 +162,7 @@ test("GAME_SHOT_BOT_TOKEN signs initData so a server holding that token accepts 
 });
 
 test("the fake openInvoice answers paid (or --telegram-invoice STATUS); WebApp calls are recorded", () => {
-  for (const [flags, status] of [[[], "paid"], [["--telegram-invoice", "cancelled"], "cancelled"]]) {
+  for (const [flags, status] of [[[], "paid"], [["--telegram-invoice", "cancelled"], "cancelled"], [["--telegram-invoice", "failed"], "failed"]]) {
     const r = run([fixture("telegram.html"), join(tmp(), "i.jpg"), "--wait", "200", "--telegram", ...flags,
       "--tap", "#tip", "--eval", "({ status: invoiceStatus, calls: gameShotTelegram.calls.map((c) => c[0]) })"]);
     assert.equal(r.code, 0, r.stderr);

@@ -4,7 +4,7 @@
 import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { shoot } from "./game-shot.mjs";
 
 const USAGE = `usage: contact-sheet <out.jpg|out.png> <image|folder>... [options]
@@ -68,7 +68,7 @@ export async function contactSheet({ out, files, cols = Math.ceil(Math.sqrt(file
         .then(() => document.body.appendChild(Object.assign(document.createElement("i"), { id: "done" })));
     </script>`);
     const r = await shoot({ url: pathToFileURL(page).href, out, preset: "desktop", size: { width, height: 600 }, ready: "#done", wait: 0, fitHeight: true, evalExpr: "window.broken || []" });
-    if (r.eval?.length) throw new Error(`could not read ${r.eval.length} image(s): ${r.eval.map((u) => decodeURIComponent(u.replace(/^file:\/\/\/?/, ""))).join(", ")}`);
+    if (r.eval?.length) throw new Error(`could not read ${r.eval.length} image(s): ${r.eval.map((u) => fileURLToPath(u)).join(", ")}`);
     return { out, width: r.width, height: r.height, cols, images: files.length, files };
   } finally {
     rmSync(dir, { recursive: true, force: true });

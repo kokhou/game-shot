@@ -11,7 +11,7 @@
 <button id="jump">Jump</button>
 <script>
   // A tiny tap game: every pointerdown on the canvas paints a 20 px white square there and adds 1 to the score;
-  // the #jump button adds 10. window.game.score and window.taps (what arrived, in order) are for --eval.
+  // the #jump button adds 10; key presses are logged too. window.game.score and window.taps (what arrived, in order) are for --eval.
   const c = document.querySelector("canvas");
   c.width = innerWidth; c.height = innerHeight;
   const g = c.getContext("2d");
@@ -25,5 +25,7 @@
     window.game.score += 1;
   });
   c.addEventListener("pointerup", (e) => { const last = window.taps.at(-1); if (last) last.held = Math.round(performance.now() - t0) - last.t; });
+  addEventListener("keydown", (e) => { if (!e.repeat) window.taps.push({ type: "keydown", key: e.key, t: Math.round(performance.now() - t0) }); });
+  addEventListener("keyup", (e) => window.taps.push({ type: "keyup", key: e.key, t: Math.round(performance.now() - t0) }));
   document.getElementById("jump").addEventListener("click", () => { window.game.score += 10; window.taps.push({ type: "click", target: "jump" }); });
 </script>

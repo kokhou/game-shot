@@ -31,7 +31,8 @@ options:
                     TARGET[@MS[:HOLD]]: TARGET is X,Y in CSS px, X%,Y% of the viewport, or a
                     selector (its centre); MS is ms after play starts (default 500 after the
                     previous tap); HOLD is ms held down (default 50). Touch on phone/poster,
-                    mouse on desktop. Keys and taps run side by side from the same start.
+                    mouse on desktop. Keys and taps run side by side from the same start;
+                    each tap is a DevTools round trip, so expect a few tens of ms of jitter.
   --wait MS         wait after starting / keys / taps before the shot (default 2500)
   --eval EXPR       evaluate EXPR in the page after the wait (promises awaited) and put the
                     value in the JSON as "eval", e.g. "({score: game.score})"
@@ -253,9 +254,14 @@ export async function shoot({ url, out, preset = "phone", size, dpr, ready, star
       const i = ++id;
       const timer = setTimeout(() => { pending.delete(i); reject(new FatalError(`Chrome did not answer ${method}`)); }, 30_000);
       pending.set(i, { resolve: (m) => { clearTimeout(timer); resolve(m); }, reject: (e) => { clearTimeout(timer); reject(e); } });
+      if (ws.readyState !== WebSocket.OPEN) return pending.get(i).reject(new FatalError(`Chrome closed the DevTools connection before ${method}`));
       ws.send(JSON.stringify({ id: i, method, params }));
     });
     const evaluate = async (expr) => (await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true })).result?.result?.value;
+    /** Page expression for the visible box of the element matching `sel` (null if missing, hidden or `extra` is truthy). */
+    const boxOf = (sel, extra = "false") => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e || ${extra}) return null;
+      const r = e.getBoundingClientRect(); return r.width && r.height ? { x: r.x, y: r.y, width: r.width, height: r.height } : null; })()`;
+    const centre = (r) => r && { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     /** Poll a page expression until it returns something truthy, or give up after `timeout` ms. */
     const waitFor = async (expr) => {
       for (const until = Date.now() + timeout; Date.now() < until; await sleep(100)) {
@@ -292,8 +298,7 @@ export async function shoot({ url, out, preset = "phone", size, dpr, ready, star
 
     let started = false;
     if (start) {
-      const box = await waitFor(`(() => { const e = document.querySelector(${JSON.stringify(start)}); if (!e || e.disabled) return null;
-        const r = e.getBoundingClientRect(); return r.width && r.height ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; })()`);
+      const box = centre(await waitFor(boxOf(start, "e.disabled")));
       if (box) {
         for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: box.x, y: box.y, button: "left", clickCount: 1 });
         started = true;
@@ -315,8 +320,7 @@ export async function shoot({ url, out, preset = "phone", size, dpr, ready, star
         await sleep(t0 + at - Date.now());
         let p;
         if (typeof target === "string") {
-          p = await evaluate(`(() => { const e = document.querySelector(${JSON.stringify(target)}); if (!e) return null;
-            const r = e.getBoundingClientRect(); return r.width && r.height ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; })()`);
+          p = centre(await evaluate(boxOf(target)));
           if (!p) { warnings.push(`--tap ${target} not found or not visible at ${at} ms`); continue; }
         } else {
           p = { x: target.xPct ? (target.x / 100) * view.width : target.x, y: target.yPct ? (target.y / 100) * view.height : target.y };
@@ -346,19 +350,17 @@ export async function shoot({ url, out, preset = "phone", size, dpr, ready, star
       const r = await send("Runtime.evaluate", { expression: evalExpr, returnByValue: true, awaitPromise: true, silent: true });
       const ex = r.result?.exceptionDetails;
       if (ex || r.error) warnings.push(`--eval threw: ${ex?.exception?.description?.split("\n")[0] ?? ex?.text ?? r.error.message}`);
-      evalValue = ex || r.error ? null : r.result.result.value ?? null;
+      // NaN, Infinity, -0 and BigInt do not survive JSON: report them as strings ("NaN").
+      evalValue = ex || r.error ? null : r.result.result.value ?? r.result.result.unserializableValue ?? null;
     }
     if (hide) await evaluate(`document.querySelectorAll(${JSON.stringify(hide)}).forEach((e) => e.style.visibility = "hidden"); 1`);
     await sleep(60); // let the hidden HUD repaint
     // Crop: a viewport rect in CSS px or an element's box, turned into page coordinates for the clip.
     let clip;
     if (crop || zoom !== 1) {
-      const rect = typeof crop === "string"
-        ? await evaluate(`(() => { const e = document.querySelector(${JSON.stringify(crop)}); if (!e) return null;
-            const r = e.getBoundingClientRect(); return r.width && r.height ? { x: r.x, y: r.y, width: r.width, height: r.height } : null; })()`)
-        : crop ?? { x: 0, y: 0, width: view.width, height: view.height };
-      if (!rect) warnings.push(`--crop ${crop} not found or not visible; shot the whole viewport`);
-      const r = rect ?? { x: 0, y: 0, width: view.width, height: view.height };
+      const whole = { x: 0, y: 0, width: view.width, height: view.height };
+      let r = typeof crop === "string" ? await evaluate(boxOf(crop)) : crop ?? whole;
+      if (!r) { warnings.push(`--crop ${crop} not found or not visible; shot the whole viewport`); r = whole; }
       const scroll = await evaluate("({ x: scrollX, y: scrollY })");
       clip = { x: r.x + scroll.x, y: r.y + scroll.y, width: r.width, height: r.height, scale: zoom };
     }
