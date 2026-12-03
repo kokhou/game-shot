@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -60,4 +60,19 @@ export function pngPixels(file) {
     }
   }
   return (x, y) => [...out.subarray(y * stride + x * bpp, y * stride + x * bpp + 3)];
+}
+
+/** Like run(), without blocking this process (so a server in the test can answer the page). */
+export function runAsync(args, env = {}) {
+  return new Promise((resolve) => {
+    const c = spawn(process.execPath, [CLI, ...args], { env: { ...process.env, ...env } });
+    let stdout = "", stderr = "";
+    c.stdout.on("data", (d) => (stdout += d));
+    c.stderr.on("data", (d) => (stderr += d));
+    c.on("close", (code) => {
+      let json = null;
+      try { json = JSON.parse(stdout.trim().split("\n").pop()); } catch {}
+      resolve({ code, json, stdout, stderr });
+    });
+  });
 }
