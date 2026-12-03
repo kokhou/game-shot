@@ -13,7 +13,7 @@ node skills/game-shot/scripts/game-shot.mjs http://localhost:5173/ shot.jpg --st
 - Crops and zooms (`--crop 100,300,80,80 --zoom 4`) to judge texture detail at phone size.
 - `--telegram` fakes a Telegram Mini App member launch (signed `initData` when you give it a test bot token) to see member-only screens.
 - `contact-sheet.mjs` lays a folder of shots out on one labelled image.
-- Prints one JSON line and sets the exit code: **0** clean, **1** the page threw or logged `console.error`, **2** usage / Chrome / load failure. Handy in CI and for AI coding agents.
+- Prints one JSON line and sets the exit code: **0** clean, **1** the page threw or logged `console.error`, **2** usage / Chrome / load failure, **3** the frame is blank (one flat colour, even after a second try 1 s later). Handy in CI and for AI coding agents.
 - Talks to Chrome over the DevTools protocol with Node's built-in `fetch` and `WebSocket`; no Puppeteer, no npm install.
 
 It also ships as an [Agent Skill](skills/game-shot/SKILL.md) so a coding agent (e.g. Claude Code) can look at the game it is building.
@@ -50,6 +50,9 @@ game-shot <url> <out.jpg|out.png> [options]
   --telegram        launch as a Telegram Mini App member (fake Telegram.WebApp, official script blocked)
   --telegram-user JSON   the fake user, e.g. '{"id":42,"first_name":"Ann"}'
   --telegram-invoice S   what openInvoice answers: paid (default), cancelled, failed, pending
+  --telegram-insets T,B[,CT,CB]  safe-area insets in CSS px (device top/bottom, Telegram's controls top/bottom)
+  --telegram-fullscreen  isFullscreen true, insets of an iPhone in full screen (47,34,46,0) unless set
+  --allow-blank     a one-colour frame is fine: no second try, no exit 3
   --timeout MS      max wait for load, --ready and --start (default 15000)
 ```
 
@@ -81,15 +84,24 @@ game-shot http://localhost:5173/ rock.png --start "#go" --crop 160,420,60,60 --z
 # Member-only screen of a Telegram Mini App, against a local server that uses a test bot token
 GAME_SHOT_BOT_TOKEN="$TEST_BOT_TOKEN" game-shot http://localhost:5173/ member.jpg --telegram --tap "#tip@500" --wait 1000
 
+# Does the HUD clear Telegram's full-screen controls? (the HUD should sit below 47 + 46 CSS px)
+game-shot http://localhost:5173/ fullscreen.jpg --telegram-fullscreen --start "#go" --wait 1500
+
 # Look at 20 shots at once
 node skills/game-shot/scripts/contact-sheet.mjs sheet.jpg shots/ --cols 5
 ```
 
 ### Fake Telegram launch
 
-`--telegram` answers any `telegram.org/js/*` request with an empty script (the official `telegram-web-app.js` would replace an injected `Telegram.WebApp` with an empty one) and installs a fake `window.Telegram.WebApp` before the page's own scripts run: `initData` / `initDataUnsafe` for a fake user (a random id per run unless `--telegram-user` sets one), `isVersionAtLeast()` true, `MainButton` / `BackButton` / `HapticFeedback` / in-memory `CloudStorage`, the `--tg-*` CSS variables, and an `openInvoice` that answers `paid`. Every method call is recorded in `window.gameShotTelegram.calls`, so `--eval "gameShotTelegram.calls"` shows what the page asked Telegram to do.
+`--telegram` answers any `telegram.org/js/*` request with an empty script (the official `telegram-web-app.js` would replace an injected `Telegram.WebApp` with an empty one) and installs a fake `window.Telegram.WebApp` before the page's own scripts run: `initData` / `initDataUnsafe` for a fake user (a random id per run unless `--telegram-user` sets one), `isVersionAtLeast()` true, `MainButton` / `BackButton` / `HapticFeedback` / in-memory `CloudStorage`, the `--tg-*` CSS variables, and an `openInvoice` that answers `paid`. Every method call is recorded in `window.gameShotTelegram.calls`, so `--eval "gameShotTelegram.calls"` shows what the page asked Telegram to do. Each entry is an array `[method, ...args]` with callback arguments left out, in call order, e.g. `[["ready"], ["expand"], ["HapticFeedback.impactOccurred", "light"], ["openInvoice", "https://t.me/$abc"]]`; button methods are prefixed with the button (`"MainButton.setText"`).
 
-The `hash` in `initData` is a dummy unless `GAME_SHOT_BOT_TOKEN` is set; then it is signed exactly like Telegram signs launch data, so a server that checks it with the same token accepts the fake user. Use a **test** bot's token against a local or staging server: a signed launch is a real login. (`initData` has no Ed25519 `signature` field, so servers that check only that will reject it.)
+`--telegram-insets T,B[,CT,CB]` sets `safeAreaInset` (device: notch / home bar) and `contentSafeAreaInset` (Telegram's own close and menu row) and the matching `--tg-safe-area-inset-*` / `--tg-content-safe-area-inset-*` CSS variables; `--telegram-fullscreen` also sets `isFullscreen` and defaults the insets to an iPhone in full screen (`47,34,46,0`). Use them to check that a HUD clears Telegram's controls without a phone.
+
+The `hash` in `initData` is a dummy unless `GAME_SHOT_BOT_TOKEN` is set; then it is signed exactly like Telegram signs launch data, so a server that checks it with the same token accepts the fake user. Use a **test** bot's token against a local or staging server: a signed launch is a real login. (`initData` has no Ed25519 `signature` field, so servers that check only that will reject it.) Without the token the JSON carries a warning that `initData` is unsigned. When the page's own Telegram login request (a URL with `telegram` and `auth`, `login`, `session` or `sign` in it) answers 4xx/5xx, a warning says the login was refused and the page ran as a guest: the server's token and `GAME_SHOT_BOT_TOKEN` differ, or the server was not restarted after its token changed.
+
+### Blank frames
+
+A frame of one flat colour (every pixel within 24 of one colour) means the game drew nothing: still loading, crashed, or the page reloaded itself mid-shot (a dev server such as Vite re-optimising its dependencies does this). game-shot then waits 1 s and shoots again; if the frame is still flat the JSON has `"blank": true` and the exit code is 3. A page that loads the same URL twice is named in the warnings. Crops are not judged; `--allow-blank` reports a flat frame without the second try or exit 3.
 
 ### Contact sheet
 

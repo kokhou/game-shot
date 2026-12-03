@@ -67,7 +67,7 @@ export async function contactSheet({ out, files, cols = Math.ceil(Math.sqrt(file
       Promise.all([...document.images].map((i) => i.decode().catch(() => { window.broken = (window.broken || []).concat(i.src); })))
         .then(() => document.body.appendChild(Object.assign(document.createElement("i"), { id: "done" })));
     </script>`);
-    const r = await shoot({ url: pathToFileURL(page).href, out, preset: "desktop", size: { width, height: 600 }, ready: "#done", wait: 0, fitHeight: true, evalExpr: "window.broken || []" });
+    const r = await shoot({ url: pathToFileURL(page).href, out, preset: "desktop", size: { width, height: 600 }, ready: "#done", wait: 0, fitHeight: true, allowBlank: true, evalExpr: "window.broken || []" });
     if (r.eval?.length) throw new Error(`could not read ${r.eval.length} image(s): ${r.eval.map((u) => fileURLToPath(u)).join(", ")}`);
     return { out, width: r.width, height: r.height, cols, images: files.length, files };
   } finally {

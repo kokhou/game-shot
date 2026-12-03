@@ -1,0 +1,8 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>reload</title>
+<style>html,body{margin:0;height:100%;background:#fff}</style>
+<script>
+  // Like a dev server re-optimising dependencies: the page reloads itself once, then stays white (nothing drawn).
+  if (window.name !== "reloaded") { window.name = "reloaded"; setTimeout(() => location.reload(), 100); }
+</script>

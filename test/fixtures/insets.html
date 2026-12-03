@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>insets</title>
+<style>
+  html,body{margin:0;height:100%;background:#2040c0}
+  /* A HUD bar placed below Telegram's top insets, the way a Mini App should place it. */
+  #hud{position:fixed;left:0;right:0;height:20px;background:#ffffff;
+    top:calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px))}
+</style>
+<div id="hud"></div>

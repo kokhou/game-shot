@@ -1,6 +1,6 @@
 {
   "name": "game-shot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Screenshot and play any web game in headless Chrome: taps, keys, page state, crops, contact sheets, a fake Telegram launch, JS error exit codes. No dependencies.",
   "type": "module",
   "license": "MIT",
